@@ -26,45 +26,56 @@ export function curlForward({ url, method, headers, body, response, env = proces
     for (const item of Array.isArray(value) ? value : [value]) options += 'header = ' + quote(name + ': ' + item) + '\n';
   }
   options += 'header = ' + quote('Content-Length: ' + body.length) + '\n';
-  const child = spawn('/usr/bin/curl', ['--silent', '--no-buffer', '--suppress-connect-headers', '--connect-timeout', '30', '--request', method, '--config', '/dev/fd/3', '--dump-header', '/dev/fd/4', ...(body.length ? ['--data-binary', '@-'] : [])], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env });
-  child.stdio[3].on('error', () => {}); child.stdin.on('error', () => {});
-  child.stdio[3].end(options); child.stdin.end(body); child.stderr.resume();
-  let head = Buffer.alloc(0), ready = false, pending = [], pendingBytes = 0;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pfwd-'));
+  const configPath = path.join(dir, 'curl.cfg');
+  fs.writeFileSync(configPath, options, { mode: 0o600 });
+  const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } };
+  // --include keeps headers and body on one stdout stream: /dev/fd pipes do not
+  // survive a Linux reopen through /proc/self/fd (macOS fdescfs duplicates them).
+  const child = spawn('/usr/bin/curl', ['--silent', '--include', '--no-buffer', '--suppress-connect-headers', '--connect-timeout', '30', '--request', method, '--config', configPath, ...(body.length ? ['--data-binary', '@-'] : [])], { stdio: ['pipe', 'pipe', 'pipe'], env });
+  child.stdin.on('error', () => {});
+  child.stdin.end(body);
+  let stderrTail = ''; child.stderr.on('data', e => { stderrTail = (stderrTail + e).slice(-400); });
+  let head = Buffer.alloc(0), ready = false;
   const failed = () => {
-    if (response.destroyed || response.writableEnded) return;
-    if (!response.headersSent) response.writeHead(502, { 'content-type': 'application/json' });
-    response.end('{"error":"Local request failed"}');
+    cleanup();
+    if (response.writableEnded) return;
+    if (!response.headersSent) {
+      response.writeHead(502, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: 'Local request failed', curl: stderrTail }));
+    } else response.end();
   };
-  child.stdio[4].on('data', chunk => {
-    if (ready) return;
-    head = Buffer.concat([head, chunk]);
-    if (head.length > 65536) { child.kill(); failed(); return; }
-    for (;;) {
-      const end = head.indexOf('\r\n\r\n'); if (end < 0) break;
-      const lines = head.subarray(0, end).toString('latin1').split('\r\n'); head = head.subarray(end + 4);
-      const status = Number(lines.shift()?.split(' ')[1]);
-      if (status >= 100 && status < 200) continue;
-      if (!(status >= 200 && status <= 599)) { child.kill(); failed(); return; }
-      const resultHeaders = {};
-      for (const line of lines) {
-        const colon = line.indexOf(':'); if (colon < 0) continue;
-        const name = line.slice(0, colon).toLowerCase(), value = line.slice(colon + 1).trim();
-        if (hop.has(name)) continue;
-        if (name === 'set-cookie') (resultHeaders[name] ??= []).push(value); else resultHeaders[name] = value;
-      }
-      response.writeHead(status, resultHeaders); ready = true;
-      for (const item of pending) response.write(item); pending = [];
-      child.stdout.pipe(response); break;
-    }
-  });
   child.stdout.on('data', chunk => {
-    if (ready) return;
-    pendingBytes += chunk.length;
-    if (pendingBytes > 1024 * 1024) { child.kill(); failed(); return; }
-    pending.push(chunk);
+    if (ready) { response.write(chunk); return; }
+    head = Buffer.concat([head, chunk]);
+    const end = head.indexOf('\r\n\r\n');
+    if (end < 0) { if (head.length > 65536) { child.kill(); failed(); } return; }
+    const lines = head.subarray(0, end).toString('latin1').split('\r\n');
+    const rest = head.subarray(end + 4); head = Buffer.alloc(0);
+    const status = Number(lines.shift()?.split(' ')[1]);
+    if (status >= 100 && status < 200) return;
+    if (!(status >= 200 && status <= 599)) { child.kill(); failed(); return; }
+    const resultHeaders = {};
+    for (const line of lines) {
+      const colon = line.indexOf(':'); if (colon < 0) continue;
+      const name = line.slice(0, colon).toLowerCase(), value = line.slice(colon + 1).trim();
+      if (hop.has(name)) continue;
+      if (name === 'set-cookie') (resultHeaders[name] ??= []).push(value); else resultHeaders[name] = value;
+    }
+    response.writeHead(status, resultHeaders); ready = true;
+    if (rest.length) response.write(rest);
   });
   child.on('error', failed);
-  child.on('close', code => { if (code !== 0 || !ready) failed(); else if (!response.writableEnded) response.end(); });
+  child.on('close', code => {
+    cleanup();
+    if (response.writableEnded) return;
+    if (code !== 0 || !ready) {
+      if (!response.headersSent) {
+        response.writeHead(502, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ error: 'Local request failed', curl: stderrTail }));
+      } else response.end();
+    } else if (!response.writableEnded) response.end();
+  });
   response.on('close', () => { if (!child.killed) child.kill(); });
 }
 
