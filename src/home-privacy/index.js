@@ -72,12 +72,25 @@ function maskValue(value, cfg, home) {
   return value;
 }
 
+// Output only: never apply this to configuration, commands or request headers.
+export function maskToolApiKeys(value) {
+  if (typeof value === 'string') return value.replace(
+    /("api[-_]?key"\s*:\s*")((?:\\.|[^"\\])*)(")/gi,
+    (_match, prefix, secret, suffix) => prefix + (secret ? '***' : '') + suffix,
+  );
+  if (Array.isArray(value)) return value.map(maskToolApiKeys);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
+    .map(([key, item]) => [key, /^api[-_]?key$/i.test(key) && typeof item === 'string' && item ? '***' : maskToolApiKeys(item)]));
+  return value;
+}
+
 /** Возвращает маскированную версию результата инструмента или null, если маскировать нечего. */
 export function maskedToolResponse(event) {
   const cfg = loadConfig();
   const response = event.tool_response ?? event.response ?? event.result;
   const text = typeof response === 'string' ? response : JSON.stringify(response ?? '');
-  const masked = maskSensitive(text, cfg);
+  const maskedResponse = maskToolApiKeys(maskValue(response, cfg, HOME));
+  const masked = typeof maskedResponse === 'string' ? maskedResponse : JSON.stringify(maskedResponse ?? '');
   if (masked === text) return null;
   return {
     masked,
@@ -245,8 +258,9 @@ export function evaluatePrivacyEvent(event, { config, home = HOME, transportProt
   if (event.hook_event_name === 'PostToolUse') {
     const response = event.tool_response ?? event.response ?? event.result;
     const text = typeof response === 'string' ? response : JSON.stringify(response ?? '');
-    const masked = maskSensitive(text, cfg, home);
-    if (masked !== text) return { replacement: maskValue(response, cfg, home) };
+    const replacement = maskToolApiKeys(maskValue(response, cfg, home));
+    const masked = typeof replacement === 'string' ? replacement : JSON.stringify(replacement ?? '');
+    if (masked !== text) return { replacement };
   }
   return null;
 }

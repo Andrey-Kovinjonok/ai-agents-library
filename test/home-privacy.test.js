@@ -7,6 +7,14 @@ import { evaluatePrivacyEvent, validateConfig, loadConfig } from '../src/home-pr
 
 const config = { emails: ['private@example.invalid'], user_segments: { '/Users/example-user': '~' }, home_mask: '~' };
 const evaluate = event => evaluatePrivacyEvent(event, { config: validateConfig(config), home: '/Users/example-user' });
+test('API keys are masked in tool output without changing input or empty keys', () => {
+  const source = { output: '{"apiKey":"fixture-secret", "api_key":"escaped\\\"secret", "name":"GLM"}', nested: [{ APIKEY: 'fixture-key', apiKey: '' }] };
+  const before = JSON.stringify(source);
+  const result = evaluate({ hook_event_name: 'PostToolUse', tool_response: source });
+  assert.deepEqual(result.replacement, { output: '{"apiKey":"***", "api_key":"***", "name":"GLM"}', nested: [{ APIKEY: '***', apiKey: '' }] });
+  assert.equal(JSON.stringify(source), before);
+  assert.equal(evaluate({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'echo \'{"apiKey":"fixture-secret"}\'' } }), null);
+});
 test('ordinary prompts pass, configured mail and home paths are blocked without reflection', () => {
   assert.equal(evaluate({ hook_event_name: 'UserPromptSubmit', prompt: 'run tests' }), null);
   for (const prompt of ['private@example.invalid', '/Users/example-user/file']) {
