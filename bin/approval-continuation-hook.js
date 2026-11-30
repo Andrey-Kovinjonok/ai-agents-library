@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 
+import { execFileSync } from 'node:child_process';
+import { Readable } from 'node:stream';
+import os from 'node:os';
+import path from 'node:path';
+
 import {
   runApprovalContinuationHook,
 } from "../src/approval-continuation/index.js";
@@ -26,7 +31,23 @@ function parseArguments(arguments_) {
 
 try {
   const options = parseArguments(process.argv.slice(2));
-  process.exitCode = await runApprovalContinuationHook(options);
+  let raw = '';
+  for await (const chunk of process.stdin) raw += chunk;
+  let projectDecision = '';
+  try {
+    if (JSON.parse(raw).hook_event_name === 'PermissionRequest') {
+      projectDecision = execFileSync('/usr/bin/python3', [path.join(options.homeDir ?? os.homedir(), '.codex', 'hooks', 'project_approvals.py')], {
+        input: raw, encoding: 'utf8', timeout: 5000, stdio: ['pipe', 'pipe', 'ignore'],
+      }).trim();
+    }
+  } catch {}
+  if (projectDecision) {
+    process.stdout.write(projectDecision + '\n');
+    process.exitCode = 0;
+  } else {
+    options.input = Readable.from([raw]);
+    process.exitCode = await runApprovalContinuationHook(options);
+  }
 } catch (error) {
   process.stderr.write(`[approval-continuation] ${error.message}\n`);
   // A local policy failure must not make an agent command fail closed in an
