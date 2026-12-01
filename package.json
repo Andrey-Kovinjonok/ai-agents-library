@@ -30,7 +30,9 @@
     "approval-continuation-hook": "./bin/approval-continuation-hook.js",
     "git-action-guard-hook": "./bin/git-action-guard-hook.js",
     "install-git-action-guard": "./bin/install-git-action-guard.js",
-    "install-approval-continuation": "./bin/install-approval-continuation.js"
+    "install-approval-continuation": "./bin/install-approval-continuation.js",
+    "vpn-secret-guard-hook": "./bin/vpn-secret-guard-hook.js",
+    "install-vpn-secret-guard": "./bin/install-vpn-secret-guard.js"
   },
   "exports": {
     ".": {
@@ -40,6 +42,11 @@
     "./project-locations": {
       "types": "./src/project-locations.d.ts",
       "import": "./src/project-locations.js"
+    },
+    "./branch-guard/hook": "./bin/git-branch-guard-hook.js",
+    "./branch-guard": {
+      "types": "./src/branch-guard/index.d.ts",
+      "import": "./src/branch-guard/index.js"
     },
     "./branch-targets": {
       "types": "./src/branch-targets.d.ts",
@@ -68,6 +75,10 @@
     "./adapters/opencode-v2": {
       "types": "./src/adapters/opencode-v2.d.ts",
       "import": "./src/adapters/opencode-v2.js"
+    },
+    "./vpn-secrets": {
+      "types": "./src/vpn-secrets/index.d.ts",
+      "import": "./src/vpn-secrets/index.js"
     }
   },
   "scripts": {

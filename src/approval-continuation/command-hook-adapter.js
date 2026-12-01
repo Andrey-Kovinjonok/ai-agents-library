@@ -4,6 +4,7 @@ import {
   gitAuthorizationMessage,
   recordGitAuthorizations,
 } from "./git-action-approval.js";
+import { evaluateBranchGuard } from '../branch-guard/hook.js';
 
 function nested(value, ...keys) {
   let current = value;
@@ -79,6 +80,12 @@ export function evaluateCommandHookEvent(payload, options) {
     return { kind: "none" };
   }
   if (normalized.eventName === "PreToolUse") {
+    if (options.branchPolicy !== undefined) {
+      const protection = evaluateBranchGuard({ hook_event_name: 'PreToolUse',
+        cwd: normalized.cwd, tool_input: { command: normalized.command } },
+      { ...options.branchPolicy, legacyFallback: true });
+      if (protection.status === 'deny') return { kind: 'block', message: protection.reason };
+    }
     const result = beginGitCommandAuthorization({ ...stateOptions, command: normalized.command });
     if (!result.allowed) {
       return { kind: "block", message: gitAuthorizationMessage(result.requirement) };

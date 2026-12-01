@@ -44,7 +44,16 @@ async function withObservationLock(lockFile, action) {
         if (status.isSymbolicLink() || !status.isFile()) {
           throw new Error(`Файл блокировки имеет недопустимый тип: ${lockFile}`);
         }
-        owner = Number(fs.readFileSync(lockFile, "utf8").trim());
+        const content = fs.readFileSync(lockFile, "utf8").trim();
+        // Владелец мог создать файл блокировки, но ещё не успеть записать pid.
+        if (!content) {
+          if (Date.now() >= deadline) {
+            throw new Error(`Наблюдения заняты процессом без указания: ${lockFile}`);
+          }
+          await sleep(25);
+          continue;
+        }
+        owner = Number(content);
       } catch (readError) {
         if (readError?.code === "ENOENT") continue;
         throw readError;

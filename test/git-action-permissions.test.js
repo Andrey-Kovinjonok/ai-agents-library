@@ -43,6 +43,35 @@ function attempt(event, toolUseId) {
   return { ...event, toolUseId };
 }
 
+test('a fresh pending grant can follow an existing grant bound to another worktree', context => {
+  const value = fixture();
+  context.after(() => fs.rmSync(value.root, { recursive: true, force: true }));
+  const options = { kind: 'commit', event: value.event, stateDirectory: value.stateDirectory };
+  createGitActionPermission({ ...options, cwd: value.repository });
+  assert.equal(beginGitActionPermission({ ...options, cwd: value.repository,
+    event: attempt(value.event, 'main-attempt') }), true);
+  createGitActionPermission({ ...options, cwd: value.root });
+  assert.equal(beginGitActionPermission({ ...options, cwd: value.worktree,
+    event: attempt(value.event, 'worktree-attempt') }), true);
+});
+
+test('permission CLI honors an explicit lifetime beyond its default ten minutes', context => {
+  const value = fixture();
+  context.after(() => fs.rmSync(value.root, { recursive: true, force: true }));
+  const options = { kind: 'commit', cwd: value.repository, event: value.event,
+    stateDirectory: value.stateDirectory };
+  const cli = new URL('../bin/git-action-permission-state.js', import.meta.url).pathname;
+  const begin = ttlMilliseconds => JSON.parse(execFileSync(process.execPath, [cli], {
+    input: JSON.stringify({ ...options, operation: 'begin', ttlMilliseconds }), encoding: 'utf8',
+    env: { ...process.env, HOME: value.root },
+  })).result;
+  const createOldGrant = () => createGitActionPermission({ ...options, now: Date.now() - 20 * 60 * 1000 });
+  createOldGrant();
+  assert.equal(begin(undefined), false);
+  createOldGrant();
+  assert.equal(begin(24 * 60 * 60 * 1000), true);
+});
+
 test("unstage is not a rollback but worktree restore is", () => {
   assert.deepEqual(gitRequirementsFromCommand("git restore --staged src/app.js"), []);
   assert.equal(gitRequirementsFromCommand("git restore src/app.js")[0].kind, "rollback");

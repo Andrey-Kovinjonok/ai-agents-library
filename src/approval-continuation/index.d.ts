@@ -76,7 +76,7 @@ export function normalizeCommandHookEvent(
 ): Record<string, unknown>;
 export function evaluateCommandHookEvent(
   payload: Record<string, unknown>,
-  options: { harness: "codex" | "claude" | "qwen"; stateDirectory?: string },
+  options: { harness: "codex" | "claude" | "qwen"; stateDirectory?: string; branchPolicy?: ApprovalContinuationOptions },
 ): { kind: "none" } | { kind: "block" | "retry"; message: string };
 export function renderCommandHookDecision(
   decision: { kind: "none" } | { kind: "block" | "retry"; message: string },

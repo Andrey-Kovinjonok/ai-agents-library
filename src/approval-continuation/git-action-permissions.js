@@ -245,7 +245,7 @@ export function beginGitActionPermission(rawOptions) {
       if (state.repository !== null && state.repository !== repository) return "missing";
       const current = currentTarget(options.cwd);
       if (state.target !== undefined) {
-        if (!sameBoundTarget(state.target, current)) return "denied";
+        if (!sameBoundTarget(state.target, current)) return "different-target";
         if (state.state === "attempting") {
           if (targetAdvanced(state.target, current)) removeFile(source);
           return "denied";
@@ -266,6 +266,7 @@ export function beginGitActionPermission(rawOptions) {
       return "allowed";
     });
     if (locked.locked || locked.value === "denied") return false;
+    if (locked.value === "different-target") continue;
     if (locked.value === "allowed") return true;
   }
   return false;

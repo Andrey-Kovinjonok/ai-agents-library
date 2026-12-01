@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 
-import {
-  evaluateCommandHookEvent,
-  renderCommandHookDecision,
-} from "../src/approval-continuation/index.js";
+let evaluateCommandHookEvent, renderCommandHookDecision;
+try {
+  ({ evaluateCommandHookEvent, renderCommandHookDecision } = await import('../src/approval-continuation/index.js'));
+} catch {
+  process.stderr.write('Не удалось загрузить общую защиту Git; действие запрещено до исправления проверки.\n');
+  process.exit(2);
+}
 
 const harnessIndex = process.argv.indexOf("--harness");
 const harness = harnessIndex >= 0 ? process.argv[harnessIndex + 1] : "codex";
@@ -20,7 +23,7 @@ try {
 } catch {
   process.exit(0);
 }
-const decision = evaluateCommandHookEvent(payload, { harness });
+const decision = evaluateCommandHookEvent(payload, { harness, branchPolicy: {} });
 const rendered = renderCommandHookDecision(decision, harness, payload.hook_event_name);
 if (rendered.output !== null) {
   const stream = rendered.stream === "stderr" ? process.stderr : process.stdout;

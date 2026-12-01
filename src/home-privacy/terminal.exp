@@ -1,0 +1,28 @@
+# The Node launcher filters output. This bridge only manages the terminal.
+proc syncSize {} {
+    global spawn_out
+    if {[catch {exec /bin/stty size <@stdin} size]} {return}
+    lassign $size rows cols
+    if {$rows > 0 && $cols > 0} {
+        catch {exec /bin/stty -f $spawn_out(slave,name) rows $rows cols $cols}
+    }
+}
+
+proc finishSignal {signal status} {
+    global child savedMode
+    catch {exec /bin/kill -s $signal $child}
+    catch {exec /bin/stty $savedMode <@stdin}
+    exit $status
+}
+
+set savedMode [exec /bin/stty -g <@stdin]
+set child [spawn -noecho {*}$argv]
+trap syncSize SIGWINCH
+trap {finishSignal INT 130} SIGINT
+trap {finishSignal TERM 143} SIGTERM
+trap {finishSignal HUP 129} SIGHUP
+syncSize
+interact
+set result [wait]
+if {[lindex $result 2] != 0 || [llength $result] > 4} {exit 1}
+exit [lindex $result 3]

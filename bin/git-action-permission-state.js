@@ -14,6 +14,7 @@ const options = {
   cwd: request.cwd,
   event: request.event,
   stateDirectory: request.stateDirectory,
+  ttlMilliseconds: request.ttlMilliseconds,
 };
 let result;
 if (request.operation === "create") result = createGitActionPermission(options);
