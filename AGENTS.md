@@ -1,43 +1,53 @@
-# Правила проекта
+# Project rules
 
-## Назначение
+## Purpose
 
-- Это общая библиотека для агентских инструментов на Node.js. Не сводить её к
-  одному модулю путей.
-- Общий механизм размещать здесь только тогда, когда его действительно должны
-  одинаково использовать несколько продуктов.
-- Логику индексов, веток и предметных настроек оставлять в GitNexus, CodeGraph
-  или другом продукте-владельце.
-- Исключение по прямому поручению пользователя от 2026-11-17: общая защита Git-веток
-  находится в src/branch-guard. Коммит/отправка, основа перебазирования, имена и
-  родительские связи проверяются её функциями. Старые продукты содержат обёртки,
-  а не самостоятельные копии этих правил. Настройки остаются в ~/.agents.
-- Исключение по прямому требованию пользователя: общие чистые правила выбора
-  веток из targets находятся в branch-targets. Точное специальное обозначение
-  — __CURERNT__; current является настоящим именем ветки. Настройки, вызовы Git,
-  существование ссылок, запуск и сохранение индексов остаются у продукта.
-- Общий git-checkout содержит технические операции чтения Git и подготовки
-  отдельного снимка без файлов окружения. Он не выбирает базовый индекс,
-  не запускает инструменты и не меняет исходный репозиторий.
+- This is a shared library for Node.js agent tooling. Do not reduce it to a
+  single paths module.
+- Place a shared mechanism here only when several products genuinely need to
+  use it identically.
+- Keep the logic of indexes, branches and domain-specific settings in GitNexus,
+  CodeGraph or another owning product.
+- Exception by direct user instruction of 2026-11-17: shared Git branch
+  protection lives in src/branch-guard. Commit/send, rebase base, branch names
+  and parent relations are checked by its functions. Older products carry
+  wrappers, not independent copies of these rules. Settings remain in ~/.agents.
+- Exception by direct user requirement: shared clean branch selection rules
+  from targets live in branch-targets. The exact special designation is
+  __CURERNT__; current is a real branch name. Settings, Git invocations,
+  ref existence, index runs and persistence remain with the product.
+- The shared git-checkout contains technical operations for reading Git and
+  preparing an isolated snapshot without environment files. It does not choose
+  the base index, does not run tools and does not mutate the source repository.
 
-## Данные и границы
+## Data and boundaries
 
-- У каждого продукта отдельный корень `~/.agents/skills/<product>` и отдельный
+- Every product has its own root `~/.agents/skills/<product>` and its own
   `config.json`.
-- Не создавать общий список проектов между продуктами.
-- Не записывать служебные файлы в рабочий проект, путь которого передан
-  библиотеке.
-- Настройки читать с диска при каждом разрешении проекта; не вводить скрытый
-  долгоживущий кеш.
-- Не удалять старые места автоматически. Разрешены только обнаружение и отчёт;
-  очистка требует отдельного решения пользователя и выполняется продуктом.
+- Do not create a shared project list across products.
+- Do not write service files into the working project whose path was passed to
+  the library.
+- Read settings from disk on every project resolution; do not introduce a
+  hidden long-lived cache.
+- Never delete legacy locations automatically. Only detection and reporting
+  are allowed; cleanup requires a separate user decision and is performed by
+  the product.
 
-## Изменения
+## Changes
 
-- Перед изменением контракта сначала обновить локальную модель данных и
-  проверяемые сценарии в `.ai-design/triz/agent-library/design-state.md`, создав
-  файл при его отсутствии. Каталог `.ai-design` не публикуется.
-- Исправление ошибки начинать с проверки, которая её воспроизводит.
-- Не добавлять сторонние зависимости без явного согласования.
-- Проверки не должны обращаться к настоящему `~/.agents` и не должны изменять
-  сторонние рабочие проекты.
+- Before changing a contract, first update the local data model and the
+  verifiable scenarios in `.ai-design/triz/agent-library/design-state.md`,
+  creating the file if absent. The `.ai-design` directory is not published.
+- Start an error fix with a test that reproduces it.
+- Do not add third-party dependencies without explicit agreement.
+- Tests must not touch the real `~/.agents` and must not modify third-party
+  working projects.
+
+## Documentation and pull request languages
+
+- Pull request descriptions are written in Russian only — no dual-language
+  bodies.
+- English documentation variants (`README.EN.md` and future `*.EN.md`) are
+  updated whenever the Russian version changes; cross-links between
+  `README.md` and `README.EN.md` in the headers of both versions are
+  mandatory.
